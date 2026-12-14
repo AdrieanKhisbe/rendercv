@@ -16,6 +16,26 @@ from rendercv.schema.rendercv_model_builder import (
 from rendercv.schema.sample_generator import dictionary_to_yaml
 
 
+def test_extra_fields_off_accepts_unknown_fields_at_multiple_levels():
+    data = {
+        "cv": {"name": "John Doe", "custom": "value"},
+        "brilliant": {"palette": "blue"},
+        "settings": {"validation": {"extra_fields": "off"}},
+    }
+    model = build_rendercv_model_from_commented_map(data)
+    assert model.cv.name == "John Doe"
+
+
+def test_extra_fields_error_rejects_unknown_fields():
+    data = {
+        "cv": {"name": "John Doe"},
+        "brilliant": {},
+        "settings": {"validation": {"extra_fields": "error"}},
+    }
+    with pytest.raises(RenderCVUserValidationError):
+        build_rendercv_model_from_commented_map(data)
+
+
 @pytest.fixture
 def minimal_input_dict():
     return {

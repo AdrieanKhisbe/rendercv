@@ -184,7 +184,14 @@ def build_rendercv_model_from_commented_map(
         settings = (
             commented_map.get("settings") if isinstance(commented_map, dict) else None
         )
+        validation = settings.get("validation") if isinstance(settings, dict) else None
+        extra = (
+            "ignore"
+            if isinstance(validation, dict) and validation.get("extra_fields") == "off"
+            else None
+        )
         validation_context = {
+            "extra_fields_override": extra,
             "context": ValidationContext(
                 input_file_path=input_file_path,
                 current_date=(
@@ -192,9 +199,11 @@ def build_rendercv_model_from_commented_map(
                     if isinstance(settings, dict)
                     else "today"
                 ),
-            )
+            ),
         }
-        model = RenderCVModel.model_validate(commented_map, context=validation_context)
+        model = RenderCVModel.model_validate(
+            commented_map, context=validation_context, extra=extra
+        )
     except pydantic.ValidationError as e:
         validation_errors = parse_validation_errors(e, commented_map, overlay_sources)
         raise RenderCVUserValidationError(validation_errors) from e

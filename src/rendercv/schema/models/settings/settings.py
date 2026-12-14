@@ -7,7 +7,12 @@ from ..base import BaseModelWithoutExtraKeys
 from .render_command import RenderCommand
 
 
+class ValidationSettings(BaseModelWithoutExtraKeys):
+    extra_fields: Literal["off", "error"] = "error"
+
+
 class Settings(BaseModelWithoutExtraKeys):
+    validation: ValidationSettings = pydantic.Field(default_factory=ValidationSettings)
     current_date: datetime.date | Literal["today"] = pydantic.Field(
         default="today",
         title="Date",
