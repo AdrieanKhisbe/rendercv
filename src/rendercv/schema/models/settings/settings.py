@@ -22,6 +22,10 @@ class ValidationSettings(BaseModelWithoutExtraKeys):
         default="error",
         description="How to handle missing optional local photos and design, locale or settings files. The input file is always required.",
     )
+    contact_formats: Literal["off", "warn", "error"] = pydantic.Field(
+        default="error",
+        description="How to handle invalid CV email addresses, phone numbers and websites. Invalid values are omitted in warn and off modes.",
+    )
 
 
 class Settings(BaseModelWithoutExtraKeys):

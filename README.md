@@ -190,4 +190,8 @@ Set `settings.validation.missing_files` to `warn` or `off` to omit missing optio
 local photos and design, locale or settings files. The input file is always required;
 the default is `error`.
 
+Set `settings.validation.contact_formats` to `warn` or `off` to omit invalid CV
+emails, phone numbers, websites and custom contact URLs. Valid items in a list are
+kept. Social-network username validation is unchanged. The default is `error`.
+
 For more details, see the [user guide](https://docs.rendercv.com/user_guide/).

@@ -3943,6 +3943,17 @@
           ],
           "title": "Missing Files",
           "type": "string"
+        },
+        "contact_formats": {
+          "default": "error",
+          "description": "How to handle invalid CV email addresses, phone numbers and websites. Invalid values are omitted in warn and off modes.",
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ],
+          "title": "Contact Formats",
+          "type": "string"
         }
       },
       "title": "ValidationSettings",
