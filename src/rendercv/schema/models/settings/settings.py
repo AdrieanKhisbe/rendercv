@@ -14,6 +14,10 @@ class ExtraFieldsPolicy(BaseModelWithoutExtraKeys):
 
 class ValidationSettings(BaseModelWithoutExtraKeys):
     extra_fields: str | list[str] | ExtraFieldsPolicy = "error"
+    date_order: Literal["off", "warn", "error"] = pydantic.Field(
+        default="error",
+        description="How to handle a start date after the end date. A reversed range has no duration.",
+    )
 
 
 class Settings(BaseModelWithoutExtraKeys):

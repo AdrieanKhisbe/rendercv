@@ -183,4 +183,7 @@ An allowed path may also be supplied as a single string or a list directly in
 `extra_fields`. Allowing a path permits its entire value. Other validation remains
 enabled.
 
+Set `settings.validation.date_order` to `warn` or `off` to accept reversed date
+ranges. The dates remain visible, but their duration is omitted. The default is `error`.
+
 For more details, see the [user guide](https://docs.rendercv.com/user_guide/).

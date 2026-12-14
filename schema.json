@@ -3921,6 +3921,17 @@
           ],
           "default": "error",
           "title": "Extra Fields"
+        },
+        "date_order": {
+          "default": "error",
+          "description": "How to handle a start date after the end date. A reversed range has no duration.",
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ],
+          "title": "Date Order",
+          "type": "string"
         }
       },
       "title": "ValidationSettings",
