@@ -115,7 +115,15 @@ def collect_input_file_paths(
             input_file_path.read_text(encoding="utf-8"),
             "main_yaml_file",
         )
-        rc = main_dict.get("settings", {}).get("render_command", {})
+        raw_settings = (
+            main_dict.get("settings") if isinstance(main_dict, dict) else None
+        )
+        rc = (
+            raw_settings.get("render_command")
+            if isinstance(raw_settings, dict)
+            else None
+        )
+        rc = rc if isinstance(rc, dict) else {}
         if "design" not in files and rc.get("design"):
             files["design"] = (input_file_path.parent / rc["design"]).resolve()
         if "locale" not in files and rc.get("locale"):
