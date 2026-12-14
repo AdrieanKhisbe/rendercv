@@ -1,5 +1,5 @@
 import functools
-from typing import Any, Self
+from typing import Annotated, Any, Self
 
 import pydantic
 import pydantic_extra_types.phone_numbers as pydantic_phone_numbers
@@ -7,7 +7,7 @@ import pydantic_extra_types.phone_numbers as pydantic_phone_numbers
 from rendercv.exception import RenderCVInternalError
 
 from ..base import BaseModelWithoutExtraKeys
-from ..path import ExistingPathRelativeToInput
+from ..path import ExistingPathRelativeToInput, omit_missing_optional_file
 from .custom_connection import CustomConnection
 from .section import BaseRenderCVSection, Section, get_rendercv_sections
 from .social_network import SocialNetwork
@@ -49,7 +49,10 @@ class Cv(BaseModelWithoutExtraKeys):
             ["john.doe.1@example.com", "john.doe.2@example.com"],
         ],
     )
-    photo: ExistingPathRelativeToInput | pydantic.HttpUrl | None = pydantic.Field(
+    photo: Annotated[
+        ExistingPathRelativeToInput | pydantic.HttpUrl | None,
+        pydantic.BeforeValidator(omit_missing_optional_file),
+    ] = pydantic.Field(
         default=None,
         union_mode="left_to_right",
         description="Photo file path (relative to the YAML file) or a URL.",

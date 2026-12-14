@@ -1,12 +1,34 @@
 import contextlib
 import pathlib
-from typing import Annotated
+import warnings
+from typing import Annotated, Any
 
 import pydantic
 import pydantic_core
 
 from ..pydantic_error_handling import CustomPydanticErrorTypes
 from .validation_context import get_input_file_path
+
+
+def omit_missing_optional_file(value: Any, info: pydantic.ValidationInfo) -> Any:
+    mode = (
+        info.context.get("missing_files", "error")
+        if isinstance(info.context, dict)
+        else "error"
+    )
+    if mode not in ("warn", "off") or not isinstance(value, (str, pathlib.Path)):
+        return value
+    if isinstance(value, str) and "://" in value:
+        return value
+    path = pathlib.Path(value)
+    input_path = get_input_file_path(info)
+    base = input_path.parent if input_path else pathlib.Path.cwd()
+    resolved = path if path.is_absolute() else base / path
+    if resolved.exists():
+        return value
+    if mode == "warn":
+        warnings.warn(f"Missing file: {value}; omitted", UserWarning, stacklevel=2)
+    return None
 
 
 def resolve_relative_path(

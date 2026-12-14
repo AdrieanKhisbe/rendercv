@@ -18,6 +18,10 @@ class ValidationSettings(BaseModelWithoutExtraKeys):
         default="error",
         description="How to handle a start date after the end date. A reversed range has no duration.",
     )
+    missing_files: Literal["off", "warn", "error"] = pydantic.Field(
+        default="error",
+        description="How to handle missing optional local photos and design, locale or settings files. The input file is always required.",
+    )
 
 
 class Settings(BaseModelWithoutExtraKeys):

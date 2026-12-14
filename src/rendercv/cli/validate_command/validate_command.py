@@ -30,8 +30,8 @@ def cli_command_validate(
 ) -> None:
     input_path = input_file_name.absolute()
     try:
-        files = collect_input_file_paths(input_path, design, locale, settings)
         with display_validation_warnings():
+            files = collect_input_file_paths(input_path, design, locale, settings)
             _validate(input_path, files)
     except RenderCVUserValidationError as error:
         with ProgressPanel() as progress:

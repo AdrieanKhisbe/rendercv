@@ -186,4 +186,8 @@ enabled.
 Set `settings.validation.date_order` to `warn` or `off` to accept reversed date
 ranges. The dates remain visible, but their duration is omitted. The default is `error`.
 
+Set `settings.validation.missing_files` to `warn` or `off` to omit missing optional
+local photos and design, locale or settings files. The input file is always required;
+the default is `error`.
+
 For more details, see the [user guide](https://docs.rendercv.com/user_guide/).

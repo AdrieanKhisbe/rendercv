@@ -3932,6 +3932,17 @@
           ],
           "title": "Date Order",
           "type": "string"
+        },
+        "missing_files": {
+          "default": "error",
+          "description": "How to handle missing optional local photos and design, locale or settings files. The input file is always required.",
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ],
+          "title": "Missing Files",
+          "type": "string"
         }
       },
       "title": "ValidationSettings",

@@ -1,3 +1,5 @@
+import pathlib
+
 from typer.testing import CliRunner
 
 from rendercv.cli.app import app
@@ -51,3 +53,59 @@ def test_render_warns_and_generates_output(tmp_path):
     assert result.exit_code == 0
     assert "cv.typo" in result.output
     assert (tmp_path / "rendercv_output" / "Jane_Doe_CV.typ").exists()
+
+
+def test_missing_photo_warns_and_is_omitted_from_render(tmp_path):
+    source = tmp_path / "cv.yaml"
+    source.write_text(
+        "cv:\n  name: Jane Doe\n  photo: missing.png\nsettings:\n  validation:\n    missing_files: warn\n",
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["render", str(source), "-nopdf", "-nopng"])
+    assert result.exit_code == 0
+    assert "missing.png" in result.output
+    assert (
+        "missing.png"
+        not in (tmp_path / "rendercv_output" / "Jane_Doe_CV.typ").read_text()
+    )
+
+
+def test_missing_design_overlay_warns_and_validate_succeeds(tmp_path):
+    source = tmp_path / "cv.yaml"
+    source.write_text(
+        "cv:\n  name: Jane Doe\nsettings:\n  validation:\n    missing_files: warn\n  render_command:\n    design: absent.yaml\n",
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["validate", str(source)])
+    assert result.exit_code == 0
+    assert "absent.yaml" in result.output
+
+
+def test_missing_photo_off_is_silent_and_error_is_default(tmp_path):
+    source = tmp_path / "cv.yaml"
+    source.write_text("cv:\n  name: Jane Doe\n  photo: missing.png\n", encoding="utf-8")
+    assert CliRunner().invoke(app, ["validate", str(source)]).exit_code != 0
+    source.write_text(
+        source.read_text() + "settings:\n  validation:\n    missing_files: off\n",
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["validate", str(source)])
+    assert result.exit_code == 0
+    assert "missing.png" not in result.output
+
+
+def test_explicit_missing_overlay_warns_and_is_omitted(tmp_path):
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        source = pathlib.Path("cv.yaml")
+        source.write_text(
+            "cv:\n  name: Jane Doe\nsettings:\n  validation:\n    missing_files: warn\n",
+            encoding="utf-8",
+        )
+        result = runner.invoke(
+            app,
+            ["validate", str(source), "--design", "missing.yaml"],
+            env={"COLUMNS": "128"},
+        )
+    assert result.exit_code == 0
+    assert "missing.yaml" in result.output

@@ -194,6 +194,9 @@ def build_rendercv_model_from_commented_map(
         )
         validation_context = {
             "extra_fields_override": extra,
+            "missing_files": validation.get("missing_files", "error")
+            if isinstance(validation, dict)
+            else "error",
             "date_order": validation.get("date_order", "error")
             if isinstance(validation, dict)
             else "error",

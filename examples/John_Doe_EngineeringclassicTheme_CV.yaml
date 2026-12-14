@@ -346,6 +346,7 @@ settings:
   validation:
     extra_fields: error
     date_order: error
+    missing_files: error
   current_date: today
   render_command:
     output_folder: rendercv_output
