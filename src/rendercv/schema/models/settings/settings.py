@@ -8,7 +8,7 @@ from .render_command import RenderCommand
 
 
 class ValidationSettings(BaseModelWithoutExtraKeys):
-    extra_fields: Literal["off", "error"] = "error"
+    extra_fields: str | list[str] = "error"
 
 
 class Settings(BaseModelWithoutExtraKeys):

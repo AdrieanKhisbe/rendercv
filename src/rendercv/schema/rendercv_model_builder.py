@@ -1,3 +1,4 @@
+import copy
 import pathlib
 from typing import Any, TypedDict, Unpack
 
@@ -201,9 +202,46 @@ def build_rendercv_model_from_commented_map(
                 ),
             ),
         }
-        model = RenderCVModel.model_validate(
-            commented_map, context=validation_context, extra=extra
-        )
+        try:
+            model = RenderCVModel.model_validate(
+                commented_map, context=validation_context, extra=extra
+            )
+        except pydantic.ValidationError as first_error:
+            policy = (
+                validation.get("extra_fields") if isinstance(validation, dict) else None
+            )
+            paths = (
+                [policy]
+                if isinstance(policy, str) and policy not in ("off", "error")
+                else policy
+                if isinstance(policy, list)
+                else []
+            )
+            if not paths or not all(isinstance(path, str) for path in paths):
+                raise
+            cleaned = copy.deepcopy(commented_map)
+            removed = False
+            for error in parse_validation_errors(
+                first_error, commented_map, overlay_sources
+            ):
+                location = error.schema_location
+                if (
+                    error.type != "extra_forbidden"
+                    or not location
+                    or ".".join(location) not in paths
+                ):
+                    continue
+                parent = cleaned
+                for part in location[:-1]:
+                    parent = (
+                        parent[int(part)] if isinstance(parent, list) else parent[part]
+                    )
+                if isinstance(parent, dict) and location[-1] in parent:
+                    del parent[location[-1]]
+                    removed = True
+            if not removed:
+                raise
+            model = RenderCVModel.model_validate(cleaned, context=validation_context)
     except pydantic.ValidationError as e:
         validation_errors = parse_validation_errors(e, commented_map, overlay_sources)
         raise RenderCVUserValidationError(validation_errors) from e

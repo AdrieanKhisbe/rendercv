@@ -36,6 +36,27 @@ def test_extra_fields_error_rejects_unknown_fields():
         build_rendercv_model_from_commented_map(data)
 
 
+@pytest.mark.parametrize("allow", ["brilliant", ["brilliant", "cv.custom"]])
+def test_extra_fields_allowlist_accepts_only_named_paths(allow):
+    data = {
+        "cv": {"name": "John Doe"},
+        "brilliant": {"nested": {"anything": True}},
+        "settings": {"validation": {"extra_fields": allow}},
+    }
+    build_rendercv_model_from_commented_map(data)
+    data["cv"]["typo"] = "value"
+    with pytest.raises(RenderCVUserValidationError):
+        build_rendercv_model_from_commented_map(data)
+
+
+def test_extra_fields_allowlist_nested_path():
+    data = {
+        "cv": {"name": "John Doe", "custom": {"value": True}},
+        "settings": {"validation": {"extra_fields": "cv.custom"}},
+    }
+    build_rendercv_model_from_commented_map(data)
+
+
 @pytest.fixture
 def minimal_input_dict():
     return {
