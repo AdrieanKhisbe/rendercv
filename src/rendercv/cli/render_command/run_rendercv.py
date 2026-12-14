@@ -17,6 +17,7 @@ from rendercv.schema.rendercv_model_builder import (
     read_yaml_with_validation_errors,
 )
 
+from ..validation_warnings import display_validation_warnings
 from .progress_panel import ProgressPanel
 
 
@@ -147,14 +148,15 @@ def run_rendercv(
     try:
         main_yaml = input_file_path.read_text(encoding="utf-8")
 
-        _, rendercv_model = timed_step(
-            "Validated the input file",
-            progress,
-            build_rendercv_dictionary_and_model,
-            main_yaml,
-            input_file_path=input_file_path,
-            **kwargs,
-        )
+        with display_validation_warnings():
+            _, rendercv_model = timed_step(
+                "Validated the input file",
+                progress,
+                build_rendercv_dictionary_and_model,
+                main_yaml,
+                input_file_path=input_file_path,
+                **kwargs,
+            )
         typst_path = timed_step(
             "Generated Typst",
             progress,

@@ -57,6 +57,32 @@ def test_extra_fields_allowlist_nested_path():
     build_rendercv_model_from_commented_map(data)
 
 
+def test_extra_fields_warn_reports_unknown_fields_and_continues():
+    data = {
+        "cv": {"name": "John Doe", "typo": "value"},
+        "settings": {"validation": {"extra_fields": "warn"}},
+    }
+    with pytest.warns(UserWarning, match="cv.typo"):
+        model = build_rendercv_model_from_commented_map(data)
+    assert model.cv.name == "John Doe"
+
+
+def test_extra_fields_warn_with_allowlist_only_reports_other_paths():
+    data = {
+        "cv": {"name": "John Doe", "typo": "value"},
+        "brilliant": {},
+        "settings": {
+            "validation": {
+                "extra_fields": {"allow": ["brilliant"], "otherwise": "warn"}
+            }
+        },
+    }
+    with pytest.warns(UserWarning, match="cv.typo") as warnings:
+        build_rendercv_model_from_commented_map(data)
+    assert any("cv.typo" in str(w.message) for w in warnings)
+    assert all("brilliant" not in str(w.message) for w in warnings)
+
+
 @pytest.fixture
 def minimal_input_dict():
     return {

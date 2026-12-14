@@ -1,5 +1,6 @@
 import copy
 import pathlib
+import warnings
 from typing import Any, TypedDict, Unpack
 
 import pydantic
@@ -210,14 +211,19 @@ def build_rendercv_model_from_commented_map(
             policy = (
                 validation.get("extra_fields") if isinstance(validation, dict) else None
             )
-            paths = (
-                [policy]
-                if isinstance(policy, str) and policy not in ("off", "error")
-                else policy
-                if isinstance(policy, list)
-                else []
-            )
-            if not paths or not all(isinstance(path, str) for path in paths):
+            mode = "error"
+            if isinstance(policy, dict):
+                mode = policy.get("otherwise", "error")
+                paths = policy.get("allow", [])
+                paths = [paths] if isinstance(paths, str) else paths
+            elif isinstance(policy, str) and policy in ("off", "warn", "error"):
+                mode = policy
+                paths = []
+            else:
+                paths = [policy] if isinstance(policy, str) else policy
+            if not isinstance(paths, list) or not all(
+                isinstance(path, str) for path in paths
+            ):
                 raise
             cleaned = copy.deepcopy(commented_map)
             removed = False
@@ -225,12 +231,14 @@ def build_rendercv_model_from_commented_map(
                 first_error, commented_map, overlay_sources
             ):
                 location = error.schema_location
-                if (
-                    error.type != "extra_forbidden"
-                    or not location
-                    or ".".join(location) not in paths
-                ):
+                if error.type != "extra_forbidden" or not location:
                     continue
+                path = ".".join(location)
+                allowed = path in paths
+                if not allowed and mode not in ("off", "warn"):
+                    continue
+                if not allowed and mode == "warn":
+                    warnings.warn(f"Unknown field: {path}", UserWarning, stacklevel=2)
                 parent = cleaned
                 for part in location[:-1]:
                     parent = (

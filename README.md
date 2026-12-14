@@ -167,4 +167,20 @@ Edit the YAML, then render:
 rendercv render "John_Doe_CV.yaml"
 ```
 
+To check the input without generating files, run `rendercv validate John_Doe_CV.yaml`.
+Unknown fields are rejected by default. To share the YAML with another tool, allow
+specific paths, or set `extra_fields` to `off` or `warn`:
+
+```yaml
+settings:
+  validation:
+    extra_fields:
+      allow: [brilliant, cv.custom_data]
+      otherwise: warn  # error (default), warn, or off
+```
+
+An allowed path may also be supplied as a single string or a list directly in
+`extra_fields`. Allowing a path permits its entire value. Other validation remains
+enabled.
+
 For more details, see the [user guide](https://docs.rendercv.com/user_guide/).

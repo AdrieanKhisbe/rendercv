@@ -11,6 +11,7 @@ from ..app import app
 from ..error_handler import handle_user_errors
 from ..render_command.progress_panel import ProgressPanel
 from ..render_command.run_rendercv import collect_input_file_paths
+from ..validation_warnings import display_validation_warnings
 
 
 @app.command(
@@ -30,22 +31,30 @@ def cli_command_validate(
     input_path = input_file_name.absolute()
     try:
         files = collect_input_file_paths(input_path, design, locale, settings)
-        build_rendercv_dictionary_and_model(
-            input_path.read_text(encoding="utf-8"),
-            input_file_path=input_path,
-            design_yaml_file=files["design"].read_text(encoding="utf-8")
-            if "design" in files
-            else None,
-            locale_yaml_file=files["locale"].read_text(encoding="utf-8")
-            if "locale" in files
-            else None,
-            settings_yaml_file=files["settings"].read_text(encoding="utf-8")
-            if "settings" in files
-            else None,
-        )
+        with display_validation_warnings():
+            _validate(input_path, files)
     except RenderCVUserValidationError as error:
         with ProgressPanel() as progress:
             progress.print_validation_errors(error.validation_errors)
     except OSError as error:
-        raise RenderCVUserError(f"OS Error: {error}") from error
+        message = f"OS Error: {error}"
+        raise RenderCVUserError(message) from error
     print("Input is valid.")
+
+
+def _validate(input_path, files):
+    build_rendercv_dictionary_and_model(
+        input_path.read_text(encoding="utf-8"),
+        input_file_path=input_path,
+        design_yaml_file=(
+            files["design"].read_text(encoding="utf-8") if "design" in files else None
+        ),
+        locale_yaml_file=(
+            files["locale"].read_text(encoding="utf-8") if "locale" in files else None
+        ),
+        settings_yaml_file=(
+            files["settings"].read_text(encoding="utf-8")
+            if "settings" in files
+            else None
+        ),
+    )

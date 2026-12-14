@@ -343,6 +343,8 @@ locale:
   #   - November
   #   - December
 settings:
+  validation:
+    extra_fields: error
   current_date: today
   render_command:
     output_folder: rendercv_output

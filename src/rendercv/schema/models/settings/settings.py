@@ -7,8 +7,13 @@ from ..base import BaseModelWithoutExtraKeys
 from .render_command import RenderCommand
 
 
+class ExtraFieldsPolicy(BaseModelWithoutExtraKeys):
+    allow: str | list[str] = pydantic.Field(default_factory=list)
+    otherwise: Literal["off", "warn", "error"] = "error"
+
+
 class ValidationSettings(BaseModelWithoutExtraKeys):
-    extra_fields: str | list[str] = "error"
+    extra_fields: str | list[str] | ExtraFieldsPolicy = "error"
 
 
 class Settings(BaseModelWithoutExtraKeys):

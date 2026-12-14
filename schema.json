@@ -1203,6 +1203,37 @@
       "title": "ExperienceEntry",
       "type": "object"
     },
+    "ExtraFieldsPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Allow"
+        },
+        "otherwise": {
+          "default": "error",
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ],
+          "title": "Otherwise",
+          "type": "string"
+        }
+      },
+      "title": "ExtraFieldsPolicy",
+      "type": "object"
+    },
     "FrenchLocale": {
       "additionalProperties": false,
       "properties": {
@@ -3576,6 +3607,9 @@
     "Settings": {
       "additionalProperties": false,
       "properties": {
+        "validation": {
+          "$ref": "#/$defs/ValidationSettings"
+        },
         "current_date": {
           "anyOf": [
             {
@@ -3866,6 +3900,31 @@
     },
     "TypstDimension": {
       "type": "string"
+    },
+    "ValidationSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "extra_fields": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/ExtraFieldsPolicy"
+            }
+          ],
+          "default": "error",
+          "title": "Extra Fields"
+        }
+      },
+      "title": "ValidationSettings",
+      "type": "object"
     },
     "VietnameseLocale": {
       "additionalProperties": false,
