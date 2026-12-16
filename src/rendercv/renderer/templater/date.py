@@ -228,6 +228,11 @@ def compute_time_span_string(
     Returns:
         Formatted time span string with years and months.
     """
+    if get_date_object(start_date, current_date) > get_date_object(
+        end_date, current_date
+    ):
+        return ""
+
     if isinstance(start_date, int) or isinstance(end_date, int):
         # Then it means one of the dates is year, so time span cannot be more
         # specific than years.

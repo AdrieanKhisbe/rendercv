@@ -1,4 +1,5 @@
 import functools
+import warnings
 from typing import Any, Self
 
 import pydantic
@@ -7,7 +8,7 @@ import pydantic_extra_types.phone_numbers as pydantic_phone_numbers
 from rendercv.exception import RenderCVInternalError
 
 from ..base import BaseModelWithoutExtraKeys
-from ..path import ExistingPathRelativeToInput
+from ..path import ExistingPathRelativeToInput, omit_missing_optional_file
 from .custom_connection import CustomConnection
 from .section import BaseRenderCVSection, Section, get_rendercv_sections
 from .social_network import SocialNetwork
@@ -125,6 +126,11 @@ class Cv(BaseModelWithoutExtraKeys):
     # that the user defines.
     _key_order: list[str] = pydantic.PrivateAttr(default_factory=list)
 
+    @pydantic.field_validator("photo", mode="before")
+    @classmethod
+    def omit_missing_photo(cls, value: Any, info: pydantic.ValidationInfo) -> Any:
+        return omit_missing_optional_file(value, info)
+
     @functools.cached_property
     def rendercv_sections(self) -> list[BaseRenderCVSection]:
         """Transform user's section dict to list of typed section objects.
@@ -170,7 +176,17 @@ class Cv(BaseModelWithoutExtraKeys):
 
         # Set the private attribute on the instance:
         # If the values of those keys are None, remove the key from the key_order
-        instance._key_order = [key for key in key_order if data.get(key) is not None]  # ty: ignore[invalid-assignment]
+        instance._key_order = [
+            key
+            for key in key_order
+            if isinstance(key, str)
+            and (
+                getattr(instance, key, None)
+                if key in cls.model_fields
+                else data.get(key)
+            )
+            is not None
+        ]
 
         return instance
 
@@ -222,6 +238,29 @@ class Cv(BaseModelWithoutExtraKeys):
             "email": (email_validator, emails_validator),
             "phone": (phone_validator, phones_validator),
         }[info.field_name]
+
+        mode = (
+            info.context.get("contact_formats", "error")
+            if isinstance(info.context, dict)
+            else "error"
+        )
+        if mode in ("warn", "off"):
+            is_list = isinstance(value, list)
+            values = value if is_list else [value]
+            valid = []
+            for item in values:
+                try:
+                    valid.append(validators[0].validate_python(item))
+                except pydantic.ValidationError:
+                    if mode == "warn":
+                        warnings.warn(
+                            f"Invalid {info.field_name}: {item!r}; omitted",
+                            UserWarning,
+                            stacklevel=2,
+                        )
+            if not valid:
+                return None
+            return valid if is_list else valid[0]
 
         if isinstance(value, list):
             return validators[1].validate_python(value)

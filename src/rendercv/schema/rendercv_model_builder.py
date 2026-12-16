@@ -1,4 +1,6 @@
+import copy
 import pathlib
+import warnings
 from typing import Any, TypedDict, Unpack
 
 import pydantic
@@ -184,7 +186,23 @@ def build_rendercv_model_from_commented_map(
         settings = (
             commented_map.get("settings") if isinstance(commented_map, dict) else None
         )
+        validation = settings.get("validation") if isinstance(settings, dict) else None
+        extra = (
+            "ignore"
+            if isinstance(validation, dict) and validation.get("extra_fields") == "off"
+            else None
+        )
         validation_context = {
+            "extra_fields_override": extra,
+            "contact_formats": validation.get("contact_formats", "error")
+            if isinstance(validation, dict)
+            else "error",
+            "missing_files": validation.get("missing_files", "error")
+            if isinstance(validation, dict)
+            else "error",
+            "date_order": validation.get("date_order", "error")
+            if isinstance(validation, dict)
+            else "error",
             "context": ValidationContext(
                 input_file_path=input_file_path,
                 current_date=(
@@ -192,9 +210,55 @@ def build_rendercv_model_from_commented_map(
                     if isinstance(settings, dict)
                     else "today"
                 ),
-            )
+            ),
         }
-        model = RenderCVModel.model_validate(commented_map, context=validation_context)
+        try:
+            model = RenderCVModel.model_validate(
+                commented_map, context=validation_context, extra=extra
+            )
+        except pydantic.ValidationError as first_error:
+            policy = (
+                validation.get("extra_fields") if isinstance(validation, dict) else None
+            )
+            mode = "error"
+            if isinstance(policy, dict):
+                mode = policy.get("otherwise", "error")
+                paths = policy.get("allow", [])
+                paths = [paths] if isinstance(paths, str) else paths
+            elif isinstance(policy, str) and policy in ("off", "warn", "error"):
+                mode = policy
+                paths = []
+            else:
+                paths = [policy] if isinstance(policy, str) else policy
+            if not isinstance(paths, list) or not all(
+                isinstance(path, str) for path in paths
+            ):
+                raise
+            cleaned = copy.deepcopy(commented_map)
+            removed = False
+            for error in parse_validation_errors(
+                first_error, commented_map, overlay_sources
+            ):
+                location = error.schema_location
+                if error.type != "extra_forbidden" or not location:
+                    continue
+                path = ".".join(location)
+                allowed = path in paths
+                if not allowed and mode not in ("off", "warn"):
+                    continue
+                if not allowed and mode == "warn":
+                    warnings.warn(f"Unknown field: {path}", UserWarning, stacklevel=2)
+                parent = cleaned
+                for part in location[:-1]:
+                    parent = (
+                        parent[int(part)] if isinstance(parent, list) else parent[part]
+                    )
+                if isinstance(parent, dict) and location[-1] in parent:
+                    del parent[location[-1]]
+                    removed = True
+            if not removed:
+                raise
+            model = RenderCVModel.model_validate(cleaned, context=validation_context)
     except pydantic.ValidationError as e:
         validation_errors = parse_validation_errors(e, commented_map, overlay_sources)
         raise RenderCVUserValidationError(validation_errors) from e

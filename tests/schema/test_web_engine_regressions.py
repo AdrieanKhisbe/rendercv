@@ -3,9 +3,12 @@ import datetime
 import pytest
 
 from rendercv.exception import RenderCVUserValidationError, RenderCVValidationError
+from rendercv.renderer.templater.date import compute_time_span_string
 from rendercv.renderer.templater.model_processor import process_model
 from rendercv.renderer.templater.templater import render_full_template
 from rendercv.schema.models.cv.entries.bullet import BulletEntry
+from rendercv.schema.models.cv.entries.experience import ExperienceEntry
+from rendercv.schema.models.locale.english_locale import EnglishLocale
 from rendercv.schema.rendercv_model_builder import (
     build_rendercv_dictionary_and_model,
 )
@@ -341,3 +344,34 @@ def test_entry_before_the_cvs_own_current_date_is_valid() -> None:
     )
 
     assert model.settings.current_date == datetime.date(2099, 1, 1)
+
+
+@pytest.mark.parametrize("mode", ["warn", "off"])
+def test_date_order_policy_allows_reversed_range(mode: str) -> None:
+    yaml = entry_running_to_present("2020-01-01", "2024-01")
+    yaml += f"  validation:\n    date_order: {mode}\n"
+    if mode == "warn":
+        with pytest.warns(UserWarning, match="start_date"):
+            _, model = build_rendercv_dictionary_and_model(yaml)
+    else:
+        _, model = build_rendercv_dictionary_and_model(yaml)
+    assert model.cv.sections is not None
+    entry = model.cv.sections["experience"][0]
+    assert isinstance(entry, ExperienceEntry)
+    assert entry.start_date == "2024-01"
+    assert entry.end_date == "present"
+    typst = render_full_template(model, "typst")
+    assert "-4 years" not in typst
+
+
+def test_reversed_date_range_has_no_duration() -> None:
+    assert (
+        compute_time_span_string(
+            "2024-01",
+            "2020-01",
+            locale=EnglishLocale(),
+            current_date=datetime.date(2026, 1, 1),
+            time_span_template="HOW_MANY_YEARS YEARS HOW_MANY_MONTHS MONTHS",
+        )
+        == ""
+    )

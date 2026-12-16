@@ -1,6 +1,7 @@
 import contextlib
 import pathlib
 import time
+import warnings
 from collections.abc import Callable
 from typing import Literal, Unpack
 
@@ -17,6 +18,7 @@ from rendercv.schema.rendercv_model_builder import (
     read_yaml_with_validation_errors,
 )
 
+from ..validation_warnings import display_validation_warnings
 from .progress_panel import ProgressPanel
 
 
@@ -115,11 +117,54 @@ def collect_input_file_paths(
             input_file_path.read_text(encoding="utf-8"),
             "main_yaml_file",
         )
-        rc = main_dict.get("settings", {}).get("render_command", {})
+        raw_settings = (
+            main_dict.get("settings") if isinstance(main_dict, dict) else None
+        )
+        policy_settings = raw_settings
+        if settings and settings.is_file():
+            with contextlib.suppress(RenderCVUserError, RenderCVUserValidationError):
+                settings_data = read_yaml_with_validation_errors(
+                    settings.read_text(encoding="utf-8"), "settings_yaml_file"
+                )
+                policy_settings = (
+                    settings_data.get("settings")
+                    if isinstance(settings_data, dict)
+                    else None
+                )
+        validation = (
+            policy_settings.get("validation")
+            if isinstance(policy_settings, dict)
+            else None
+        )
+        missing_mode = (
+            validation.get("missing_files", "error")
+            if isinstance(validation, dict)
+            else "error"
+        )
+        rc = (
+            raw_settings.get("render_command")
+            if isinstance(raw_settings, dict)
+            else None
+        )
+        rc = rc if isinstance(rc, dict) else {}
         if "design" not in files and rc.get("design"):
             files["design"] = (input_file_path.parent / rc["design"]).resolve()
         if "locale" not in files and rc.get("locale"):
             files["locale"] = (input_file_path.parent / rc["locale"]).resolve()
+
+        if missing_mode in ("warn", "off"):
+            for key, explicit in (
+                ("design", design),
+                ("locale", locale),
+                ("settings", settings),
+            ):
+                path = files.get(key)
+                if path is not None and not path.exists():
+                    del files[key]
+                    if explicit is not None and missing_mode == "warn":
+                        warnings.warn(
+                            f"Missing file: {path}; omitted", UserWarning, stacklevel=2
+                        )
 
     return files
 
@@ -139,14 +184,15 @@ def run_rendercv(
     try:
         main_yaml = input_file_path.read_text(encoding="utf-8")
 
-        _, rendercv_model = timed_step(
-            "Validated the input file",
-            progress,
-            build_rendercv_dictionary_and_model,
-            main_yaml,
-            input_file_path=input_file_path,
-            **kwargs,
-        )
+        with display_validation_warnings():
+            _, rendercv_model = timed_step(
+                "Validated the input file",
+                progress,
+                build_rendercv_dictionary_and_model,
+                main_yaml,
+                input_file_path=input_file_path,
+                **kwargs,
+            )
         typst_path = timed_step(
             "Generated Typst",
             progress,

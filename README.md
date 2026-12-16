@@ -167,4 +167,31 @@ Edit the YAML, then render:
 rendercv render "John_Doe_CV.yaml"
 ```
 
+To check the input without generating files, run `rendercv validate John_Doe_CV.yaml`.
+Unknown fields are rejected by default. To share the YAML with another tool, allow
+specific paths, or set `extra_fields` to `off` or `warn`:
+
+```yaml
+settings:
+  validation:
+    extra_fields:
+      allow: [brilliant, cv.custom_data]
+      otherwise: warn  # error (default), warn, or off
+```
+
+An allowed path may also be supplied as a single string or a list directly in
+`extra_fields`. Allowing a path permits its entire value. Other validation remains
+enabled.
+
+Set `settings.validation.date_order` to `warn` or `off` to accept reversed date
+ranges. The dates remain visible, but their duration is omitted. The default is `error`.
+
+Set `settings.validation.missing_files` to `warn` or `off` to omit missing optional
+local photos and design, locale or settings files. The input file is always required;
+the default is `error`.
+
+Set `settings.validation.contact_formats` to `warn` or `off` to omit invalid CV
+emails, phone numbers, websites and custom contact URLs. Valid items in a list are
+kept. Social-network username validation is unchanged. The default is `error`.
+
 For more details, see the [user guide](https://docs.rendercv.com/user_guide/).

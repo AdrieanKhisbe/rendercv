@@ -7,7 +7,29 @@ from ..base import BaseModelWithoutExtraKeys
 from .render_command import RenderCommand
 
 
+class ExtraFieldsPolicy(BaseModelWithoutExtraKeys):
+    allow: str | list[str] = pydantic.Field(default_factory=list)
+    otherwise: Literal["off", "warn", "error"] = "error"
+
+
+class ValidationSettings(BaseModelWithoutExtraKeys):
+    extra_fields: str | list[str] | ExtraFieldsPolicy = "error"
+    date_order: Literal["off", "warn", "error"] = pydantic.Field(
+        default="error",
+        description="How to handle a start date after the end date. A reversed range has no duration.",
+    )
+    missing_files: Literal["off", "warn", "error"] = pydantic.Field(
+        default="error",
+        description="How to handle missing optional local photos and design, locale or settings files. The input file is always required.",
+    )
+    contact_formats: Literal["off", "warn", "error"] = pydantic.Field(
+        default="error",
+        description="How to handle invalid CV email addresses, phone numbers and websites. Invalid values are omitted in warn and off modes.",
+    )
+
+
 class Settings(BaseModelWithoutExtraKeys):
+    validation: ValidationSettings = pydantic.Field(default_factory=ValidationSettings)
     current_date: datetime.date | Literal["today"] = pydantic.Field(
         default="today",
         title="Date",

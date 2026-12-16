@@ -9,6 +9,7 @@ from rendercv.schema.rendercv_model_builder import (
 
 from ..app import app
 from ..error_handler import handle_user_errors
+from ..validation_warnings import display_validation_warnings
 from .parse_override_arguments import parse_override_arguments
 from .progress_panel import ProgressPanel
 from .run_rendercv import collect_input_file_paths, run_rendercv
@@ -201,11 +202,13 @@ def cli_command_render(
     # Resolve design/locale overlay files from YAML settings when not
     # provided via CLI flags. collect_input_file_paths already handles
     # parsing the YAML and resolving paths relative to the input file.
-    resolved_files = collect_input_file_paths(input_file_path, design, locale, settings)
-    if design is None and "design" in resolved_files:
-        design = resolved_files["design"]
-    if locale is None and "locale" in resolved_files:
-        locale = resolved_files["locale"]
+    with display_validation_warnings():
+        resolved_files = collect_input_file_paths(
+            input_file_path, design, locale, settings
+        )
+    design = resolved_files.get("design")
+    locale = resolved_files.get("locale")
+    settings = resolved_files.get("settings")
 
     arguments: BuildRendercvModelArguments = {
         "design_yaml_file": design.read_text(encoding="utf-8") if design else None,
