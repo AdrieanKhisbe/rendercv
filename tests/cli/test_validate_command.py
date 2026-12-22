@@ -1,8 +1,24 @@
 import pathlib
+import textwrap
 
 from typer.testing import CliRunner
 
 from rendercv.cli.app import app
+
+
+def with_config(text: str) -> str:
+    validation = textwrap.indent(textwrap.dedent(text).strip(), "    ")
+    return f"settings:\n  validation:\n{validation}\n"
+
+
+def test_validation_policy_example_succeeds_with_warnings():
+    example = (
+        pathlib.Path(__file__).parents[2] / "examples" / "validation-policies.yaml"
+    )
+    result = CliRunner().invoke(app, ["validate", str(example)], env={"COLUMNS": "128"})
+    assert result.exit_code == 0
+    assert "start_date" in result.output
+    assert "missing-photo.png" in result.output
 
 
 def test_validate_succeeds_without_generating_files(tmp_path):
@@ -33,8 +49,12 @@ def test_validate_reports_non_mapping_document(tmp_path):
 def test_validate_warns_and_succeeds(tmp_path):
     source = tmp_path / "cv.yaml"
     source.write_text(
-        "cv:\n  name: Jane Doe\n  typo: value\nsettings:\n  validation:\n   "
-        " extra_fields: warn\n",
+        """\
+cv:
+  name: Jane Doe
+  typo: value
+"""
+        + with_config("extra_fields: warn"),
         encoding="utf-8",
     )
     result = CliRunner().invoke(app, ["validate", str(source)])
@@ -45,8 +65,12 @@ def test_validate_warns_and_succeeds(tmp_path):
 def test_render_warns_and_generates_output(tmp_path):
     source = tmp_path / "cv.yaml"
     source.write_text(
-        "cv:\n  name: Jane Doe\n  typo: value\nsettings:\n  validation:\n   "
-        " extra_fields: warn\n",
+        """\
+cv:
+  name: Jane Doe
+  typo: value
+"""
+        + with_config("extra_fields: warn"),
         encoding="utf-8",
     )
     result = CliRunner().invoke(app, ["render", str(source), "-nopdf", "-nopng"])
@@ -58,7 +82,12 @@ def test_render_warns_and_generates_output(tmp_path):
 def test_missing_photo_warns_and_is_omitted_from_render(tmp_path):
     source = tmp_path / "cv.yaml"
     source.write_text(
-        "cv:\n  name: Jane Doe\n  photo: missing.png\nsettings:\n  validation:\n    missing_files: warn\n",
+        """\
+cv:
+  name: Jane Doe
+  photo: missing.png
+"""
+        + with_config("missing_files: warn"),
         encoding="utf-8",
     )
     result = CliRunner().invoke(app, ["render", str(source), "-nopdf", "-nopng"])
@@ -73,7 +102,15 @@ def test_missing_photo_warns_and_is_omitted_from_render(tmp_path):
 def test_missing_design_overlay_warns_and_validate_succeeds(tmp_path):
     source = tmp_path / "cv.yaml"
     source.write_text(
-        "cv:\n  name: Jane Doe\nsettings:\n  validation:\n    missing_files: warn\n  render_command:\n    design: absent.yaml\n",
+        """\
+cv:
+  name: Jane Doe
+"""
+        + with_config("missing_files: warn")
+        + """\
+  render_command:
+    design: absent.yaml
+""",
         encoding="utf-8",
     )
     result = CliRunner().invoke(app, ["validate", str(source)])
@@ -86,7 +123,7 @@ def test_missing_photo_off_is_silent_and_error_is_default(tmp_path):
     source.write_text("cv:\n  name: Jane Doe\n  photo: missing.png\n", encoding="utf-8")
     assert CliRunner().invoke(app, ["validate", str(source)]).exit_code != 0
     source.write_text(
-        source.read_text() + "settings:\n  validation:\n    missing_files: off\n",
+        source.read_text() + with_config("missing_files: off"),
         encoding="utf-8",
     )
     result = CliRunner().invoke(app, ["validate", str(source)])
@@ -99,7 +136,11 @@ def test_explicit_missing_overlay_warns_and_is_omitted(tmp_path):
     with runner.isolated_filesystem(temp_dir=tmp_path):
         source = pathlib.Path("cv.yaml")
         source.write_text(
-            "cv:\n  name: Jane Doe\nsettings:\n  validation:\n    missing_files: warn\n",
+            """\
+cv:
+  name: Jane Doe
+"""
+            + with_config("missing_files: warn"),
             encoding="utf-8",
         )
         result = runner.invoke(
@@ -114,8 +155,13 @@ def test_explicit_missing_overlay_warns_and_is_omitted(tmp_path):
 def test_invalid_contacts_warn_and_only_valid_values_render(tmp_path):
     source = tmp_path / "cv.yaml"
     source.write_text(
-        "cv:\n  name: Jane Doe\n  email: [jane@example.com, invalid]\n  phone: invalid\n"
-        "settings:\n  validation:\n    contact_formats: warn\n",
+        """\
+cv:
+  name: Jane Doe
+  email: [jane@example.com, invalid]
+  phone: invalid
+"""
+        + with_config("contact_formats: warn"),
         encoding="utf-8",
     )
     result = CliRunner().invoke(app, ["render", str(source), "-nopdf", "-nopng"])
@@ -132,7 +178,7 @@ def test_invalid_contact_off_is_silent_and_error_is_default(tmp_path):
     source.write_text("cv:\n  name: Jane Doe\n  website: invalid\n", encoding="utf-8")
     assert CliRunner().invoke(app, ["validate", str(source)]).exit_code != 0
     source.write_text(
-        source.read_text() + "settings:\n  validation:\n    contact_formats: off\n",
+        source.read_text() + with_config("contact_formats: off"),
         encoding="utf-8",
     )
     result = CliRunner().invoke(app, ["validate", str(source)])
@@ -143,9 +189,15 @@ def test_invalid_contact_off_is_silent_and_error_is_default(tmp_path):
 def test_invalid_custom_contact_url_is_omitted(tmp_path):
     source = tmp_path / "cv.yaml"
     source.write_text(
-        "cv:\n  name: Jane Doe\n  custom_connections:\n    - placeholder: Call me\n"
-        "      fontawesome_icon: phone\n      url: invalid\n"
-        "settings:\n  validation:\n    contact_formats: warn\n",
+        """\
+cv:
+  name: Jane Doe
+  custom_connections:
+    - placeholder: Call me
+      fontawesome_icon: phone
+      url: invalid
+"""
+        + with_config("contact_formats: warn"),
         encoding="utf-8",
     )
     result = CliRunner().invoke(app, ["render", str(source), "-nopdf", "-nopng"])

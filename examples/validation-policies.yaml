@@ -1,0 +1,16 @@
+cv:
+  name: Jane Doe
+  email: invalid-email
+  photo: missing-photo.png
+  sections:
+    experience:
+      - company: Example
+        position: Engineer
+        start_date: 2025-01
+        end_date: 2024-01
+
+settings:
+  validation:
+    date_order: warn
+    missing_files: warn
+    contact_formats: off

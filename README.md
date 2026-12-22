@@ -183,15 +183,13 @@ An allowed path may also be supplied as a single string or a list directly in
 `extra_fields`. Allowing a path permits its entire value. Other validation remains
 enabled.
 
-Set `settings.validation.date_order` to `warn` or `off` to accept reversed date
-ranges. The dates remain visible, but their duration is omitted. The default is `error`.
+The following `settings.validation` options accept `error` (default), `warn`, or `off`:
 
-Set `settings.validation.missing_files` to `warn` or `off` to omit missing optional
-local photos and design, locale or settings files. The input file is always required;
-the default is `error`.
-
-Set `settings.validation.contact_formats` to `warn` or `off` to omit invalid CV
-emails, phone numbers, websites and custom contact URLs. Valid items in a list are
-kept. Social-network username validation is unchanged. The default is `error`.
+- `date_order`: permitted reversed ranges are shown without a duration.
+- `missing_files`: permitted missing optional photos or configuration files are omitted;
+  the input file is always required.
+- `contact_formats`: permitted invalid emails, phone numbers, websites and custom
+  contact URLs are omitted; valid list items are kept. Social-network username
+  validation is unchanged.
 
 For more details, see the [user guide](https://docs.rendercv.com/user_guide/).

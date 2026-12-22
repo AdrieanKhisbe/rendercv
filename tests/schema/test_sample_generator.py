@@ -15,6 +15,7 @@ from rendercv.schema.sample_generator import (
     create_sample_yaml_input_file,
     dictionary_to_yaml,
 )
+from rendercv.schema.yaml_reader import read_yaml
 
 
 class TestCreateSampleRendercvPydanticModel:
@@ -192,3 +193,8 @@ def test_dictionary_to_yaml():
     output_dictionary = yaml_object.load(yaml_string)
 
     assert input_dictionary == output_dictionary
+
+
+def test_default_sample_omits_validation_configuration():
+    sample = read_yaml(create_sample_yaml_input_file(file_path=None))
+    assert "validation" not in sample["settings"]
