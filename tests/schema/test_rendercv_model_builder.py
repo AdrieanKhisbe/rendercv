@@ -6,6 +6,7 @@ import pytest
 import ruamel.yaml
 
 from rendercv.exception import RenderCVUserError, RenderCVUserValidationError
+from rendercv.renderer.templater.model_processor import process_model
 from rendercv.schema.models.rendercv_model import RenderCVModel
 from rendercv.schema.rendercv_model_builder import (
     build_rendercv_dictionary,
@@ -20,6 +21,19 @@ def test_extra_fields_off_accepts_unknown_fields_at_multiple_levels():
     data = {
         "cv": {"name": "John Doe", "custom": "value"},
         "brilliant": {"palette": "blue"},
+        "settings": {"validation": {"extra_fields": "off"}},
+    }
+    model = build_rendercv_model_from_commented_map(data)
+    assert model.cv.name == "John Doe"
+
+
+def test_extra_fields_off_preserves_policy_when_nested_validation_retries():
+    data = {
+        "cv": {"name": "John Doe", "custom": "value"},
+        "design": {
+            "theme": "classic",
+            "typography": {"font_family": {"extra": "value"}},
+        },
         "settings": {"validation": {"extra_fields": "off"}},
     }
     model = build_rendercv_model_from_commented_map(data)
@@ -81,6 +95,28 @@ def test_extra_fields_warn_with_allowlist_only_reports_other_paths():
         build_rendercv_model_from_commented_map(data)
     assert any("cv.typo" in str(w.message) for w in warnings)
     assert all("brilliant" not in str(w.message) for w in warnings)
+
+
+def test_extra_fields_rejects_invalid_fallback_even_with_allowed_path():
+    data = {
+        "cv": {"name": "John Doe"},
+        "brilliant": {},
+        "settings": {
+            "validation": {"extra_fields": {"allow": "brilliant", "otherwise": "typo"}}
+        },
+    }
+    with pytest.raises(RenderCVUserValidationError):
+        build_rendercv_model_from_commented_map(data)
+
+
+def test_extra_fields_off_ignores_non_string_cv_keys():
+    data = {
+        "cv": {"name": "John Doe", 123: "custom"},
+        "settings": {"validation": {"extra_fields": "off"}},
+    }
+    model = build_rendercv_model_from_commented_map(data)
+    process_model(model, "typst")
+    assert model.cv.name == "John Doe"
 
 
 @pytest.fixture

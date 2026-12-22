@@ -120,17 +120,19 @@ def collect_input_file_paths(
         raw_settings = (
             main_dict.get("settings") if isinstance(main_dict, dict) else None
         )
-        policy_settings = raw_settings
+        settings_data = None
         if settings and settings.is_file():
             with contextlib.suppress(RenderCVUserError, RenderCVUserValidationError):
                 settings_data = read_yaml_with_validation_errors(
                     settings.read_text(encoding="utf-8"), "settings_yaml_file"
                 )
-                policy_settings = (
-                    settings_data.get("settings")
-                    if isinstance(settings_data, dict)
-                    else None
-                )
+        policy_settings = (
+            settings_data.get("settings")
+            if isinstance(settings_data, dict)
+            else raw_settings
+            if settings_data is None
+            else None
+        )
         validation = (
             policy_settings.get("validation")
             if isinstance(policy_settings, dict)
@@ -146,10 +148,9 @@ def collect_input_file_paths(
             if isinstance(raw_settings, dict)
             else None
         )
-        rc = rc if isinstance(rc, dict) else {}
-        if "design" not in files and rc.get("design"):
+        if isinstance(rc, dict) and "design" not in files and rc.get("design"):
             files["design"] = (input_file_path.parent / rc["design"]).resolve()
-        if "locale" not in files and rc.get("locale"):
+        if isinstance(rc, dict) and "locale" not in files and rc.get("locale"):
             files["locale"] = (input_file_path.parent / rc["locale"]).resolve()
 
         if missing_mode in ("warn", "off"):

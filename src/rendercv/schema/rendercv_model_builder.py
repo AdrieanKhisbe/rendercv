@@ -1,7 +1,7 @@
 import copy
 import pathlib
 import warnings
-from typing import Any, TypedDict, Unpack
+from typing import Any, TypedDict, Unpack, get_args
 
 import pydantic
 import ruamel.yaml
@@ -18,6 +18,7 @@ from rendercv.exception import (
 
 from .models.custom_error_types import CustomPydanticErrorTypes
 from .models.rendercv_model import RenderCVModel
+from .models.settings.settings import DEFAULT_VALIDATION_MODE, ValidationMode
 from .models.validation_context import ValidationContext
 from .override_dictionary import apply_overrides_to_dictionary
 from .pydantic_error_handling import parse_validation_errors
@@ -167,6 +168,57 @@ def build_rendercv_dictionary(
     return input_dict, overlay_sources
 
 
+def normalize_extra_fields_policy(policy: Any) -> tuple[list[str], str] | None:
+    """Normalize the accepted policy forms; leave invalid values for Pydantic."""
+    modes = get_args(ValidationMode.__value__)
+    if policy is None:
+        return [], DEFAULT_VALIDATION_MODE
+    if isinstance(policy, dict):
+        paths = policy.get("allow", [])
+        mode = policy.get("otherwise", DEFAULT_VALIDATION_MODE)
+    elif isinstance(policy, str) and policy in modes:
+        return [], policy
+    else:
+        paths = policy
+        mode = DEFAULT_VALIDATION_MODE
+    paths = [paths] if isinstance(paths, str) else paths
+    if mode not in modes or not isinstance(paths, list):
+        return None
+    if not all(isinstance(path, str) for path in paths):
+        return None
+    return paths, mode
+
+
+def remove_permitted_extra_fields(
+    data: CommentedMap | dict[str, Any],
+    errors: list[RenderCVValidationError],
+    policy: tuple[list[str], str] | None,
+) -> CommentedMap | dict[str, Any] | None:
+    """Remove permitted unknown fields from a copy, keeping strict errors intact."""
+    if policy is None:
+        return None
+    paths, mode = policy
+    cleaned = copy.deepcopy(data)
+    removed = False
+    for error in errors:
+        location = error.schema_location
+        if error.type != "extra_forbidden" or not location:
+            continue
+        path = ".".join(location)
+        allowed = path in paths
+        if not allowed and mode == "error":
+            continue
+        parent = cleaned
+        for part in location[:-1]:
+            parent = parent[int(part)] if isinstance(parent, list) else parent[part]
+        if isinstance(parent, dict) and location[-1] in parent:
+            if not allowed and mode == "warn":
+                warnings.warn(f"Unknown field: {path}", UserWarning, stacklevel=2)
+            del parent[location[-1]]
+            removed = True
+    return cleaned if removed else None
+
+
 def build_rendercv_model_from_commented_map(
     commented_map: CommentedMap | dict[str, Any],
     input_file_path: pathlib.Path | None = None,
@@ -182,88 +234,50 @@ def build_rendercv_model_from_commented_map(
     Returns:
         Validated RenderCVModel instance.
     """
-    try:
-        settings = (
-            commented_map.get("settings") if isinstance(commented_map, dict) else None
-        )
-        validation = settings.get("validation") if isinstance(settings, dict) else None
-        extra = (
-            "ignore"
-            if isinstance(validation, dict) and validation.get("extra_fields") == "off"
-            else None
-        )
-        validation_context = {
-            "extra_fields_override": extra,
-            "contact_formats": validation.get("contact_formats", "error")
-            if isinstance(validation, dict)
-            else "error",
-            "missing_files": validation.get("missing_files", "error")
-            if isinstance(validation, dict)
-            else "error",
-            "date_order": validation.get("date_order", "error")
-            if isinstance(validation, dict)
-            else "error",
-            "context": ValidationContext(
-                input_file_path=input_file_path,
-                current_date=(
-                    settings.get("current_date", "today")
-                    if isinstance(settings, dict)
-                    else "today"
-                ),
-            ),
-        }
-        try:
-            model = RenderCVModel.model_validate(
-                commented_map, context=validation_context, extra=extra
-            )
-        except pydantic.ValidationError as first_error:
-            policy = (
-                validation.get("extra_fields") if isinstance(validation, dict) else None
-            )
-            mode = "error"
-            if isinstance(policy, dict):
-                mode = policy.get("otherwise", "error")
-                paths = policy.get("allow", [])
-                paths = [paths] if isinstance(paths, str) else paths
-            elif isinstance(policy, str) and policy in ("off", "warn", "error"):
-                mode = policy
-                paths = []
-            else:
-                paths = [policy] if isinstance(policy, str) else policy
-            if not isinstance(paths, list) or not all(
-                isinstance(path, str) for path in paths
-            ):
-                raise
-            cleaned = copy.deepcopy(commented_map)
-            removed = False
-            for error in parse_validation_errors(
-                first_error, commented_map, overlay_sources
-            ):
-                location = error.schema_location
-                if error.type != "extra_forbidden" or not location:
-                    continue
-                path = ".".join(location)
-                allowed = path in paths
-                if not allowed and mode not in ("off", "warn"):
-                    continue
-                if not allowed and mode == "warn":
-                    warnings.warn(f"Unknown field: {path}", UserWarning, stacklevel=2)
-                parent = cleaned
-                for part in location[:-1]:
-                    parent = (
-                        parent[int(part)] if isinstance(parent, list) else parent[part]
-                    )
-                if isinstance(parent, dict) and location[-1] in parent:
-                    del parent[location[-1]]
-                    removed = True
-            if not removed:
-                raise
-            model = RenderCVModel.model_validate(cleaned, context=validation_context)
-    except pydantic.ValidationError as e:
-        validation_errors = parse_validation_errors(e, commented_map, overlay_sources)
-        raise RenderCVUserValidationError(validation_errors) from e
+    settings = (
+        commented_map.get("settings") if isinstance(commented_map, dict) else None
+    )
+    validation = settings.get("validation") if isinstance(settings, dict) else None
 
-    return model
+    def get_mode(field: str) -> Any:
+        return (
+            validation.get(field, DEFAULT_VALIDATION_MODE)
+            if isinstance(validation, dict)
+            else DEFAULT_VALIDATION_MODE
+        )
+
+    extra_policy = normalize_extra_fields_policy(get_mode("extra_fields"))
+    extra = "ignore" if get_mode("extra_fields") == "off" else None
+    validation_context = {
+        "extra_fields_override": extra,
+        **{
+            field: get_mode(field)
+            for field in ("contact_formats", "missing_files", "date_order")
+        },
+        "context": ValidationContext(
+            input_file_path=input_file_path,
+            current_date=settings.get("current_date", "today")
+            if isinstance(settings, dict)
+            else "today",
+        ),
+    }
+    try:
+        return RenderCVModel.model_validate(
+            commented_map, context=validation_context, extra=extra
+        )
+    except pydantic.ValidationError as error:
+        errors = parse_validation_errors(error, commented_map, overlay_sources)
+        cleaned = remove_permitted_extra_fields(commented_map, errors, extra_policy)
+        if cleaned is not None:
+            try:
+                return RenderCVModel.model_validate(
+                    cleaned, context=validation_context, extra=extra
+                )
+            except pydantic.ValidationError as retry_error:
+                errors = parse_validation_errors(
+                    retry_error, commented_map, overlay_sources
+                )
+        raise RenderCVUserValidationError(errors) from error
 
 
 def build_rendercv_dictionary_and_model(

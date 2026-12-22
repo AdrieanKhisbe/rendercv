@@ -164,13 +164,14 @@ class BaseEntryWithComplexFields(BaseEntryWithDate):
                     if isinstance(info.context, dict)
                     else "error"
                 )
-                if mode in ("warn", "off"):
-                    if mode == "warn":
-                        warnings.warn(
-                            f"start_date {self.start_date} is after end_date {self.end_date}",
-                            UserWarning,
-                            stacklevel=2,
-                        )
+                if mode == "off":
+                    return self
+                if mode == "warn":
+                    warnings.warn(
+                        f"start_date {self.start_date} is after end_date {self.end_date}",
+                        UserWarning,
+                        stacklevel=2,
+                    )
                     return self
                 raise pydantic_core.PydanticCustomError(
                     CustomPydanticErrorTypes.start_date_after_end_date.value,

@@ -1221,14 +1221,8 @@
           "title": "Allow"
         },
         "otherwise": {
-          "default": "error",
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ],
-          "title": "Otherwise",
-          "type": "string"
+          "$ref": "#/$defs/ValidationMode",
+          "default": "error"
         }
       },
       "title": "ExtraFieldsPolicy",
@@ -3901,6 +3895,14 @@
     "TypstDimension": {
       "type": "string"
     },
+    "ValidationMode": {
+      "enum": [
+        "off",
+        "warn",
+        "error"
+      ],
+      "type": "string"
+    },
     "ValidationSettings": {
       "additionalProperties": false,
       "properties": {
@@ -3923,37 +3925,19 @@
           "title": "Extra Fields"
         },
         "date_order": {
+          "$ref": "#/$defs/ValidationMode",
           "default": "error",
-          "description": "How to handle a start date after the end date. A reversed range has no duration.",
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ],
-          "title": "Date Order",
-          "type": "string"
+          "description": "How to handle a start date after the end date. A reversed range has no duration."
         },
         "missing_files": {
+          "$ref": "#/$defs/ValidationMode",
           "default": "error",
-          "description": "How to handle missing optional local photos and design, locale or settings files. The input file is always required.",
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ],
-          "title": "Missing Files",
-          "type": "string"
+          "description": "How to handle missing optional local photos and design, locale or settings files. The input file is always required."
         },
         "contact_formats": {
+          "$ref": "#/$defs/ValidationMode",
           "default": "error",
-          "description": "How to handle invalid CV email addresses, phone numbers and websites. Invalid values are omitted in warn and off modes.",
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ],
-          "title": "Contact Formats",
-          "type": "string"
+          "description": "How to handle invalid CV email addresses, phone numbers and websites. Invalid values are omitted in warn and off modes."
         }
       },
       "title": "ValidationSettings",

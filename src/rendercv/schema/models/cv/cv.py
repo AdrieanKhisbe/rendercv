@@ -169,18 +169,23 @@ class Cv(BaseModelWithoutExtraKeys):
             return data
 
         # Capture the input order before validation
-        key_order = list(data.keys()) if isinstance(data, dict) else []
+        # Permissive extra-field validation can accept non-string YAML keys.
+        key_order = (
+            [key for key in data if isinstance(key, str)]
+            if isinstance(data, dict)
+            else []
+        )
 
         # Let Pydantic do its validation
         instance = handler(data)
 
         # Set the private attribute on the instance:
-        # If the values of those keys are None, remove the key from the key_order
+        # Use validated fields so omitted contacts do not appear in the header.
+        # Extra keys are not model fields, so consult the original input for them.
         instance._key_order = [
             key
             for key in key_order
-            if isinstance(key, str)
-            and (
+            if (
                 getattr(instance, key, None)
                 if key in cls.model_fields
                 else data.get(key)
@@ -258,9 +263,7 @@ class Cv(BaseModelWithoutExtraKeys):
                             UserWarning,
                             stacklevel=2,
                         )
-            if not valid:
-                return None
-            return valid if is_list else valid[0]
+            return (valid if is_list else valid[0]) if valid else None
 
         if isinstance(value, list):
             return validators[1].validate_python(value)

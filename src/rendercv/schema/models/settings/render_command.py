@@ -40,6 +40,7 @@ class RenderCommand(BaseModelWithoutExtraKeys):
             " defaults.\n\n"
         ),
     )
+    # Annotated attaches a Pydantic before-validator to each optional path type.
     design: Annotated[
         ExistingPathRelativeToInput | None,
         pydantic.BeforeValidator(omit_missing_optional_file),
