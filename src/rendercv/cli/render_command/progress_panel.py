@@ -36,6 +36,27 @@ def format_validation_error_location(error_object: RenderCVValidationError) -> s
     return f"{error_object.yaml_source}: line {start_line} to line {end_line}"
 
 
+def validation_error_panel(errors: list[RenderCVValidationError]) -> rich.panel.Panel:
+    table = rich.table.Table(expand=True, show_lines=True, box=rich.box.ROUNDED)
+    table.add_column("Location", style="cyan", no_wrap=True)
+    table.add_column("Input Value", style="magenta", no_wrap=True)
+    table.add_column("Explanation", style="orange4")
+
+    for error_object in errors:
+        table.add_row(
+            format_validation_error_location(error_object),
+            error_object.input,
+            error_object.message,
+        )
+
+    return rich.panel.Panel(
+        table,
+        title="[bold red]There are validation errors![/bold red]",
+        title_align="left",
+        border_style="bold red",
+    )
+
+
 class ProgressPanel(rich.live.Live):
     """Live-updating terminal panel showing CV generation progress with timing.
 
@@ -145,26 +166,7 @@ class ProgressPanel(rich.live.Live):
             errors: List of validation errors with location, input, and message.
         """
         self.completed_steps.clear()
-        table = rich.table.Table(expand=True, show_lines=True, box=rich.box.ROUNDED)
-        table.add_column("Location", style="cyan", no_wrap=True)
-        table.add_column("Input Value", style="magenta", no_wrap=True)
-        table.add_column("Explanation", style="orange4")
-
-        for error_object in errors:
-            table.add_row(
-                format_validation_error_location(error_object),
-                error_object.input,
-                error_object.message,
-            )
-
-        self.update(
-            rich.panel.Panel(
-                table,
-                title="[bold red]There are validation errors![/bold red]",
-                title_align="left",
-                border_style="bold red",
-            )
-        )
+        self.update(validation_error_panel(errors))
 
         raise typer.Exit(code=1)
 

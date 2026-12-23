@@ -1,11 +1,14 @@
 import io
 import pathlib
 from datetime import date as Date
+from typing import Any
 
 import pytest
 import ruamel.yaml
 
 from rendercv.exception import RenderCVUserError, RenderCVUserValidationError
+from rendercv.schema.models.cv.cv import phone_validator
+from rendercv.schema.models.cv.entries.experience import ExperienceEntry
 from rendercv.schema.models.rendercv_model import RenderCVModel
 from rendercv.schema.rendercv_model_builder import (
     build_rendercv_dictionary,
@@ -14,6 +17,183 @@ from rendercv.schema.rendercv_model_builder import (
     get_yaml_error_location,
 )
 from rendercv.schema.sample_generator import dictionary_to_yaml
+
+
+def test_extra_fields_off_accepts_unknown_fields_at_multiple_levels():
+    data = {
+        "cv": {"name": "John Doe", "custom": "value"},
+        "brilliant": {"palette": "blue"},
+        "settings": {"validation": {"extra_fields": "off"}},
+    }
+    model = build_rendercv_model_from_commented_map(data)
+    assert model.cv.name == "John Doe"
+
+
+def test_extra_fields_off_preserves_custom_entry_fields():
+    data = {
+        "cv": {
+            "name": "John Doe",
+            "sections": {
+                "experience": [
+                    {
+                        "company": "Example",
+                        "position": "Developer",
+                        "tech_stack": "Python",
+                    }
+                ]
+            },
+        },
+        "settings": {"validation": {"extra_fields": "off"}},
+    }
+    model = build_rendercv_model_from_commented_map(data)
+    assert model.cv.sections is not None
+    entry = model.cv.sections["experience"][0]
+    assert isinstance(entry, ExperienceEntry)
+    assert entry.model_extra is not None
+    assert entry.model_extra["tech_stack"] == "Python"
+
+
+def test_extra_fields_off_preserves_policy_when_nested_validation_retries():
+    data = {
+        "cv": {"name": "John Doe", "custom": "value"},
+        "design": {
+            "theme": "classic",
+            "typography": {"font_family": {"extra": "value"}},
+        },
+        "settings": {"validation": {"extra_fields": "off"}},
+    }
+    model = build_rendercv_model_from_commented_map(data)
+    assert model.cv.name == "John Doe"
+
+
+def test_extra_fields_error_rejects_unknown_fields():
+    data = {
+        "cv": {"name": "John Doe"},
+        "brilliant": {},
+        "settings": {"validation": {"extra_fields": "error"}},
+    }
+    with pytest.raises(RenderCVUserValidationError):
+        build_rendercv_model_from_commented_map(data)
+
+
+@pytest.mark.parametrize("allow", ["brilliant", ["brilliant", "cv.custom"]])
+def test_extra_fields_allowlist_accepts_only_named_paths(allow):
+    data = {
+        "cv": {"name": "John Doe"},
+        "brilliant": {"nested": {"anything": True}},
+        "settings": {"validation": {"extra_fields": allow}},
+    }
+    build_rendercv_model_from_commented_map(data)
+    data["cv"]["typo"] = "value"
+    with pytest.raises(RenderCVUserValidationError):
+        build_rendercv_model_from_commented_map(data)
+
+
+def test_extra_fields_allowlist_nested_path():
+    data = {
+        "cv": {"name": "John Doe", "custom": {"value": True}},
+        "settings": {"validation": {"extra_fields": "cv.custom"}},
+    }
+    build_rendercv_model_from_commented_map(data)
+
+
+def test_extra_fields_warn_reports_unknown_fields_and_continues():
+    data = {
+        "cv": {"name": "John Doe", "typo": "value"},
+        "settings": {"validation": {"extra_fields": "warn"}},
+    }
+    with pytest.warns(UserWarning, match="cv.typo"):
+        model = build_rendercv_model_from_commented_map(data)
+    assert model.cv.name == "John Doe"
+
+
+def test_unknown_cv_fields_are_removed_before_contact_validation(monkeypatch):
+    calls = 0
+    validate_phone = phone_validator.validate_python
+
+    def count_validation(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return validate_phone(*args, **kwargs)
+
+    monkeypatch.setattr(phone_validator, "validate_python", count_validation)
+    data = {
+        "cv": {"name": "John Doe", "phone": "invalid", "typo": "value"},
+        "settings": {"validation": {"extra_fields": "warn", "contact_formats": "warn"}},
+    }
+    with pytest.warns(UserWarning, match="cv.typo|Invalid phone"):
+        build_rendercv_model_from_commented_map(data)
+    assert calls == 1
+
+
+def test_extra_fields_warn_with_allowlist_only_reports_other_paths():
+    data = {
+        "cv": {"name": "John Doe", "typo": "value"},
+        "brilliant": {},
+        "settings": {
+            "validation": {
+                "extra_fields": {"allow": ["brilliant"], "otherwise": "warn"}
+            }
+        },
+    }
+    with pytest.warns(UserWarning, match="cv.typo") as warnings:
+        build_rendercv_model_from_commented_map(data)
+    assert any("cv.typo" in str(w.message) for w in warnings)
+    assert all("brilliant" not in str(w.message) for w in warnings)
+
+
+def test_extra_fields_rejects_invalid_fallback_even_with_allowed_path():
+    data = {
+        "cv": {"name": "John Doe"},
+        "brilliant": {},
+        "settings": {
+            "validation": {"extra_fields": {"allow": "brilliant", "otherwise": "typo"}}
+        },
+    }
+    with pytest.raises(RenderCVUserValidationError):
+        build_rendercv_model_from_commented_map(data)
+
+
+@pytest.mark.parametrize("mode", ["error", "warn", "off"])
+@pytest.mark.parametrize("location", ["root", "cv", "entry", "ignored"])
+def test_non_string_keys_are_rejected_in_all_extra_field_modes(mode, location):
+    cv: dict[Any, Any] = {"name": "John Doe"}
+    data: dict[Any, Any] = {
+        "cv": cv,
+        "settings": {"validation": {"extra_fields": mode}},
+    }
+    if location == "root":
+        data[123] = "value"
+    elif location == "cv":
+        cv[123] = "value"
+    elif location == "entry":
+        cv["sections"] = {
+            "experience": [
+                {"company": "Example", "position": "Developer", 123: "value"}
+            ]
+        }
+    else:
+        data["unknown"] = {123: "value"}
+
+    with pytest.raises(RenderCVUserValidationError) as caught:
+        build_rendercv_model_from_commented_map(data)
+    assert any(error.type == "invalid_key" for error in caught.value.validation_errors)
+
+
+def test_non_string_key_reports_settings_overlay_location():
+    with pytest.raises(RenderCVUserValidationError) as caught:
+        build_rendercv_dictionary_and_model(
+            "cv:\n  name: John Doe\n",
+            settings_yaml_file=(
+                "settings:\n  validation:\n    extra_fields: off\n  123: value\n"
+            ),
+        )
+    error = caught.value.validation_errors[0]
+    assert error.type == "invalid_key"
+    assert error.schema_location == ("settings", "123")
+    assert error.yaml_source == "settings_yaml_file"
+    assert error.yaml_location is not None
+    assert error.yaml_location[0][0] == 4
 
 
 @pytest.fixture

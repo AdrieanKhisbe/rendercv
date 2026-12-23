@@ -1,9 +1,14 @@
 import pathlib
+from typing import Annotated
 
 import pydantic
 
 from ..base import BaseModelWithoutExtraKeys
-from ..path import ExistingPathRelativeToInput, PlannedPathRelativeToInput
+from ..path import (
+    ExistingPathRelativeToInput,
+    PlannedPathRelativeToInput,
+    omit_missing_optional_file,
+)
 
 file_path_placeholders_description = """The following placeholders can be used:
 
@@ -35,11 +40,18 @@ class RenderCommand(BaseModelWithoutExtraKeys):
             " defaults.\n\n"
         ),
     )
-    design: ExistingPathRelativeToInput | None = pydantic.Field(
+    # Annotated attaches a Pydantic before-validator to each optional path type.
+    design: Annotated[
+        ExistingPathRelativeToInput | None,
+        pydantic.BeforeValidator(omit_missing_optional_file),
+    ] = pydantic.Field(
         default=None,
         description="Path to a YAML file containing the `design` field.",
     )
-    locale: ExistingPathRelativeToInput | None = pydantic.Field(
+    locale: Annotated[
+        ExistingPathRelativeToInput | None,
+        pydantic.BeforeValidator(omit_missing_optional_file),
+    ] = pydantic.Field(
         default=None,
         description="Path to a YAML file containing the `locale` field.",
     )

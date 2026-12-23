@@ -209,6 +209,7 @@ def create_sample_yaml_input_file(
     )
 
     data_model_as_dictionary = rendercv_model_to_dictionary(data_model)
+    data_model_as_dictionary["settings"].pop("validation", None)
 
     yaml_string = expand_nested_bullets(dictionary_to_yaml(data_model_as_dictionary))
 

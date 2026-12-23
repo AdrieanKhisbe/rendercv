@@ -1,4 +1,5 @@
 import re
+import warnings
 from datetime import date as Date
 from typing import Annotated, Literal, Self
 
@@ -158,6 +159,20 @@ class BaseEntryWithComplexFields(BaseEntryWithDate):
             start_date_object = get_date_object(self.start_date, current_date)
             end_date_object = get_date_object(self.end_date, current_date)
             if start_date_object > end_date_object:
+                mode = (
+                    info.context.get("date_order", "error")
+                    if isinstance(info.context, dict)
+                    else "error"
+                )
+                if mode == "off":
+                    return self
+                if mode == "warn":
+                    warnings.warn(
+                        f"start_date {self.start_date} is after end_date {self.end_date}",
+                        UserWarning,
+                        stacklevel=2,
+                    )
+                    return self
                 raise pydantic_core.PydanticCustomError(
                     CustomPydanticErrorTypes.start_date_after_end_date.value,
                     "`start_date` cannot be after `end_date`. The `start_date` is"

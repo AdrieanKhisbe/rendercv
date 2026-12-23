@@ -236,7 +236,10 @@ def validate_section(sections_input: Any, info: pydantic.ValidationInfo) -> Any:
         }
 
         try:
-            section_object = section_type.model_validate(section, context=info.context)
+            section_object = section_type.model_validate(
+                section,
+                context=info.context,
+            )
             sections_input = section_object.entries
         except pydantic.ValidationError as e:
             new_error = pydantic_core.PydanticCustomError(

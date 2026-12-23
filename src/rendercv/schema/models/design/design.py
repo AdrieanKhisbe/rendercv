@@ -33,7 +33,9 @@ def validate_design(design: Any, info: pydantic.ValidationInfo) -> Any:
         Validated design model (built-in or custom theme class).
     """
     try:
-        return built_in_design_adapter.validate_python(design)
+        return built_in_design_adapter.validate_python(
+            design, extra=(info.context or {}).get("extra_fields_override")
+        )
     except pydantic.ValidationError as e:
         errors = e.errors()
         custom_theme = False
@@ -136,7 +138,11 @@ def validate_design(design: Any, info: pydantic.ValidationInfo) -> Any:
             raise ValueError(message) from e
 
         # Initialize and validate the custom theme data model:
-        theme_data_model = theme_data_model_class(**design)
+        theme_data_model = theme_data_model_class.model_validate(
+            design,
+            context=info.context,
+            extra=(info.context or {}).get("extra_fields_override"),
+        )
     else:
         # Then it means there is no __init__.py file in the custom theme folder.
         # Create a dummy data model and use that instead.

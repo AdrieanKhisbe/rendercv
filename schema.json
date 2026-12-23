@@ -1203,6 +1203,31 @@
       "title": "ExperienceEntry",
       "type": "object"
     },
+    "ExtraFieldsPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Allow"
+        },
+        "otherwise": {
+          "$ref": "#/$defs/ValidationMode",
+          "default": "error"
+        }
+      },
+      "title": "ExtraFieldsPolicy",
+      "type": "object"
+    },
     "FrenchLocale": {
       "additionalProperties": false,
       "properties": {
@@ -3576,6 +3601,9 @@
     "Settings": {
       "additionalProperties": false,
       "properties": {
+        "validation": {
+          "$ref": "#/$defs/ValidationSettings"
+        },
         "current_date": {
           "anyOf": [
             {
@@ -3866,6 +3894,54 @@
     },
     "TypstDimension": {
       "type": "string"
+    },
+    "ValidationMode": {
+      "enum": [
+        "off",
+        "warn",
+        "error"
+      ],
+      "type": "string"
+    },
+    "ValidationSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "extra_fields": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/ExtraFieldsPolicy"
+            }
+          ],
+          "default": "error",
+          "title": "Extra Fields"
+        },
+        "date_order": {
+          "$ref": "#/$defs/ValidationMode",
+          "default": "error",
+          "description": "How to handle a start date after the end date. A reversed range has no duration."
+        },
+        "missing_files": {
+          "$ref": "#/$defs/ValidationMode",
+          "default": "error",
+          "description": "How to handle missing optional local photos and design, locale or settings files. The input file is always required."
+        },
+        "contact_formats": {
+          "$ref": "#/$defs/ValidationMode",
+          "default": "error",
+          "description": "How to handle invalid CV email addresses, phone numbers and websites. Invalid values are omitted in warn and off modes."
+        }
+      },
+      "title": "ValidationSettings",
+      "type": "object"
     },
     "VietnameseLocale": {
       "additionalProperties": false,
