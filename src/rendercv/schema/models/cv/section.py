@@ -239,7 +239,6 @@ def validate_section(sections_input: Any, info: pydantic.ValidationInfo) -> Any:
             section_object = section_type.model_validate(
                 section,
                 context=info.context,
-                extra=(info.context or {}).get("extra_fields_override"),
             )
             sections_input = section_object.entries
         except pydantic.ValidationError as e:

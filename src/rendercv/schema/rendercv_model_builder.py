@@ -261,10 +261,20 @@ def build_rendercv_model_from_commented_map(
             else "today",
         ),
     }
+    first_warnings: list[warnings.WarningMessage] = []
+
+    def replay_first_warnings() -> None:
+        for warning in first_warnings:
+            warnings.warn_explicit(
+                warning.message, warning.category, warning.filename, warning.lineno
+            )
+
     try:
-        return RenderCVModel.model_validate(
-            commented_map, context=validation_context, extra=extra
-        )
+        with warnings.catch_warnings(record=True) as first_warnings:
+            warnings.simplefilter("always")
+            model = RenderCVModel.model_validate(
+                commented_map, context=validation_context, extra=extra
+            )
     except pydantic.ValidationError as error:
         errors = parse_validation_errors(error, commented_map, overlay_sources)
         cleaned = remove_permitted_extra_fields(commented_map, errors, extra_policy)
@@ -277,7 +287,12 @@ def build_rendercv_model_from_commented_map(
                 errors = parse_validation_errors(
                     retry_error, commented_map, overlay_sources
                 )
+        else:
+            replay_first_warnings()
         raise RenderCVUserValidationError(errors) from error
+    else:
+        replay_first_warnings()
+        return model
 
 
 def build_rendercv_dictionary_and_model(

@@ -7,6 +7,7 @@ import ruamel.yaml
 
 from rendercv.exception import RenderCVUserError, RenderCVUserValidationError
 from rendercv.renderer.templater.model_processor import process_model
+from rendercv.schema.models.cv.entries.experience import ExperienceEntry
 from rendercv.schema.models.rendercv_model import RenderCVModel
 from rendercv.schema.rendercv_model_builder import (
     build_rendercv_dictionary,
@@ -25,6 +26,30 @@ def test_extra_fields_off_accepts_unknown_fields_at_multiple_levels():
     }
     model = build_rendercv_model_from_commented_map(data)
     assert model.cv.name == "John Doe"
+
+
+def test_extra_fields_off_preserves_custom_entry_fields():
+    data = {
+        "cv": {
+            "name": "John Doe",
+            "sections": {
+                "experience": [
+                    {
+                        "company": "Example",
+                        "position": "Developer",
+                        "tech_stack": "Python",
+                    }
+                ]
+            },
+        },
+        "settings": {"validation": {"extra_fields": "off"}},
+    }
+    model = build_rendercv_model_from_commented_map(data)
+    assert model.cv.sections is not None
+    entry = model.cv.sections["experience"][0]
+    assert isinstance(entry, ExperienceEntry)
+    assert entry.model_extra is not None
+    assert entry.model_extra["tech_stack"] == "Python"
 
 
 def test_extra_fields_off_preserves_policy_when_nested_validation_retries():

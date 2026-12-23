@@ -62,6 +62,57 @@ cv:
     assert "cv.typo" in result.output
 
 
+def test_validate_reports_contact_warning_once_when_extra_field_is_removed(tmp_path):
+    source = tmp_path / "cv.yaml"
+    source.write_text(
+        "cv:\n  name: Jane Doe\n  phone: invalid\n  typo: value\n"
+        + with_config("extra_fields: warn\ncontact_formats: warn"),
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["validate", str(source)], env={"COLUMNS": "128"})
+    assert result.exit_code == 0
+    assert result.output.count("Invalid phone") == 1
+    assert "cv.typo" in result.output
+
+
+def test_validate_reports_contact_warning_when_other_field_is_invalid(tmp_path):
+    source = tmp_path / "cv.yaml"
+    source.write_text(
+        "cv:\n  name: Jane Doe\n  phone: invalid\n  typo: value\n"
+        + with_config("contact_formats: warn"),
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["validate", str(source)], env={"COLUMNS": "128"})
+    assert result.exit_code == 1
+    assert result.output.count("Invalid phone") == 1
+    assert "typo" in result.output
+
+
+def test_render_preserves_custom_entry_field_when_extra_fields_are_off(tmp_path):
+    source = tmp_path / "cv.yaml"
+    source.write_text(
+        """\
+cv:
+  name: Jane Doe
+  sections:
+    experience:
+      - company: Example
+        position: Developer
+        tech_stack: Python
+design:
+  theme: classic
+  templates:
+    experience_entry:
+      main_column: TECH_STACK
+"""
+        + with_config("extra_fields: off"),
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["render", str(source), "-nopdf", "-nopng"])
+    assert result.exit_code == 0, result.output
+    assert "Python" in (tmp_path / "rendercv_output" / "Jane_Doe_CV.typ").read_text()
+
+
 def test_render_warns_and_generates_output(tmp_path):
     source = tmp_path / "cv.yaml"
     source.write_text(
