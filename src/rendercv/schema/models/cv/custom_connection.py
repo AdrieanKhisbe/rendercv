@@ -36,7 +36,7 @@ class CustomConnection(BaseModelWithoutExtraKeys):
                 if isinstance(info.context, dict)
                 else "error"
             )
-            if mode not in ("warn", "off"):
+            if mode == "error":
                 raise
             if mode == "warn":
                 warnings.warn(

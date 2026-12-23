@@ -1,4 +1,3 @@
-import contextlib
 import pathlib
 import time
 import warnings
@@ -6,15 +5,18 @@ from collections.abc import Callable
 from typing import Literal, Unpack
 
 import jinja2
+from ruamel.yaml.comments import CommentedMap
 
 from rendercv.exception import RenderCVUserError, RenderCVUserValidationError
 from rendercv.renderer.html import generate_html
 from rendercv.renderer.markdown import generate_markdown
 from rendercv.renderer.pdf_png import generate_pdf, generate_png
 from rendercv.renderer.typst import generate_typst
+from rendercv.schema.override_dictionary import apply_overrides_to_dictionary
 from rendercv.schema.rendercv_model_builder import (
     BuildRendercvModelArguments,
     build_rendercv_dictionary_and_model,
+    get_validation_settings,
     read_yaml_with_validation_errors,
 )
 
@@ -79,6 +81,7 @@ def collect_input_file_paths(
     design: pathlib.Path | None = None,
     locale: pathlib.Path | None = None,
     settings: pathlib.Path | None = None,
+    overrides: dict[str, str] | None = None,
 ) -> dict[Literal["input", "design", "locale", "settings"], pathlib.Path]:
     """Collect all input file paths involved in a render.
 
@@ -109,63 +112,74 @@ def collect_input_file_paths(
     if settings:
         files["settings"] = settings
 
-    # Also include design/locale files referenced in the YAML itself
-    # (CLI flags take precedence, so skip if already provided).
-    # If YAML is invalid, watch mode should still start by watching the main file.
-    with contextlib.suppress(RenderCVUserValidationError):
+    # Invalid YAML is handled by the normal validation pipeline; watch mode
+    # still needs the main file and any explicit paths.
+    try:
         main_dict = read_yaml_with_validation_errors(
-            input_file_path.read_text(encoding="utf-8"),
-            "main_yaml_file",
+            input_file_path.read_text(encoding="utf-8"), "main_yaml_file"
         )
-        raw_settings = (
-            main_dict.get("settings") if isinstance(main_dict, dict) else None
-        )
-        settings_data = None
-        if settings and settings.is_file():
-            with contextlib.suppress(RenderCVUserError, RenderCVUserValidationError):
-                settings_data = read_yaml_with_validation_errors(
-                    settings.read_text(encoding="utf-8"), "settings_yaml_file"
-                )
-        policy_settings = (
-            settings_data.get("settings")
-            if isinstance(settings_data, dict)
-            else raw_settings
-            if settings_data is None
-            else None
-        )
-        validation = (
-            policy_settings.get("validation")
-            if isinstance(policy_settings, dict)
-            else None
-        )
-        missing_mode = (
-            validation.get("missing_files", "error")
-            if isinstance(validation, dict)
-            else "error"
-        )
-        rc = (
-            raw_settings.get("render_command")
-            if isinstance(raw_settings, dict)
-            else None
-        )
-        if isinstance(rc, dict) and "design" not in files and rc.get("design"):
-            files["design"] = (input_file_path.parent / rc["design"]).resolve()
-        if isinstance(rc, dict) and "locale" not in files and rc.get("locale"):
-            files["locale"] = (input_file_path.parent / rc["locale"]).resolve()
+    except RenderCVUserValidationError:
+        return files
 
-        if missing_mode in ("warn", "off"):
-            for key, explicit in (
-                ("design", design),
-                ("locale", locale),
-                ("settings", settings),
-            ):
-                path = files.get(key)
-                if path is not None and not path.exists():
-                    del files[key]
-                    if explicit is not None and missing_mode == "warn":
-                        warnings.warn(
-                            f"Missing file: {path}; omitted", UserWarning, stacklevel=2
-                        )
+    settings_data = None
+    if settings and settings.is_file():
+        try:
+            settings_data = read_yaml_with_validation_errors(
+                settings.read_text(encoding="utf-8"), "settings_yaml_file"
+            )
+        except (RenderCVUserError, RenderCVUserValidationError):
+            return files
+
+    effective_data = settings_data if settings_data is not None else main_dict
+    discovery_overrides = {
+        key: value
+        for key, value in (overrides or {}).items()
+        if key.startswith("settings.validation.")
+        or key in ("settings.render_command.design", "settings.render_command.locale")
+    }
+    sources = (
+        {"settings": settings_data} if isinstance(settings_data, CommentedMap) else None
+    )
+    if discovery_overrides and isinstance(effective_data, dict):
+        # Override-created keys have no YAML coordinates.
+        plain_settings = effective_data.get("settings", {})
+        plain_settings = (
+            dict(plain_settings) if isinstance(plain_settings, dict) else plain_settings
+        )
+        if isinstance(plain_settings, dict) and isinstance(
+            plain_settings.get("validation"), dict
+        ):
+            plain_settings["validation"] = dict(plain_settings["validation"])
+        effective_data = apply_overrides_to_dictionary(
+            {"settings": plain_settings}, discovery_overrides
+        )
+        sources = None
+    missing_mode = get_validation_settings(effective_data, sources).missing_files
+
+    raw_settings = (
+        effective_data.get("settings", {}) if isinstance(effective_data, dict) else {}
+    )
+    render_command = (
+        raw_settings.get("render_command", {}) if isinstance(raw_settings, dict) else {}
+    )
+    if isinstance(render_command, dict):
+        for key in ("design", "locale"):
+            if key not in files and render_command.get(key):
+                files[key] = (input_file_path.parent / render_command[key]).resolve()
+
+    if missing_mode in ("warn", "off"):
+        for key, cli_path_override in (
+            ("design", design),
+            ("locale", locale),
+            ("settings", settings),
+        ):
+            path = files.get(key)
+            if path is not None and not path.exists():
+                del files[key]
+                if cli_path_override is not None and missing_mode == "warn":
+                    warnings.warn(
+                        f"Missing file: {path}; omitted", UserWarning, stacklevel=2
+                    )
 
     return files
 

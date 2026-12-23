@@ -9,7 +9,7 @@ from rendercv.schema.rendercv_model_builder import build_rendercv_dictionary_and
 
 from ..app import app
 from ..error_handler import handle_user_errors
-from ..render_command.progress_panel import ProgressPanel
+from ..render_command.progress_panel import validation_error_panel
 from ..render_command.run_rendercv import collect_input_file_paths
 from ..validation_warnings import display_validation_warnings
 
@@ -34,8 +34,8 @@ def cli_command_validate(
             files = collect_input_file_paths(input_path, design, locale, settings)
             _validate(input_path, files)
     except RenderCVUserValidationError as error:
-        with ProgressPanel() as progress:
-            progress.print_validation_errors(error.validation_errors)
+        print(validation_error_panel(error.validation_errors))
+        raise typer.Exit(code=1) from error
     except OSError as error:
         message = f"OS Error: {error}"
         raise RenderCVUserError(message) from error

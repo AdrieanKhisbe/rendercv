@@ -2,7 +2,9 @@ import pathlib
 from typing import Annotated
 
 import typer
+from rich import print
 
+from rendercv.exception import RenderCVUserValidationError
 from rendercv.schema.rendercv_model_builder import (
     BuildRendercvModelArguments,
 )
@@ -11,7 +13,7 @@ from ..app import app
 from ..error_handler import handle_user_errors
 from ..validation_warnings import display_validation_warnings
 from .parse_override_arguments import parse_override_arguments
-from .progress_panel import ProgressPanel
+from .progress_panel import ProgressPanel, validation_error_panel
 from .run_rendercv import collect_input_file_paths, run_rendercv
 from .watcher import run_function_if_files_change
 
@@ -198,14 +200,19 @@ def cli_command_render(
     extra_data_model_override_arguments: typer.Context = None,  # ty: ignore[invalid-parameter-default]
 ) -> None:
     input_file_path = pathlib.Path(input_file_name).absolute()
+    overrides = parse_override_arguments(extra_data_model_override_arguments)
 
     # Resolve design/locale overlay files from YAML settings when not
     # provided via CLI flags. collect_input_file_paths already handles
     # parsing the YAML and resolving paths relative to the input file.
-    with display_validation_warnings():
-        resolved_files = collect_input_file_paths(
-            input_file_path, design, locale, settings
-        )
+    try:
+        with display_validation_warnings():
+            resolved_files = collect_input_file_paths(
+                input_file_path, design, locale, settings, overrides
+            )
+    except RenderCVUserValidationError as error:
+        print(validation_error_panel(error.validation_errors))
+        raise typer.Exit(code=1) from error
     design = resolved_files.get("design")
     locale = resolved_files.get("locale")
     settings = resolved_files.get("settings")
@@ -227,7 +234,7 @@ def cli_command_render(
         "dont_generate_markdown": dont_generate_markdown,
         "dont_generate_pdf": dont_generate_pdf,
         "dont_generate_png": dont_generate_png,
-        "overrides": parse_override_arguments(extra_data_model_override_arguments),
+        "overrides": overrides,
     }
 
     with ProgressPanel(quiet=quiet) as progress_panel:

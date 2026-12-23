@@ -1,12 +1,13 @@
 import io
 import pathlib
 from datetime import date as Date
+from typing import Any
 
 import pytest
 import ruamel.yaml
 
 from rendercv.exception import RenderCVUserError, RenderCVUserValidationError
-from rendercv.renderer.templater.model_processor import process_model
+from rendercv.schema.models.cv.cv import phone_validator
 from rendercv.schema.models.cv.entries.experience import ExperienceEntry
 from rendercv.schema.models.rendercv_model import RenderCVModel
 from rendercv.schema.rendercv_model_builder import (
@@ -106,6 +107,25 @@ def test_extra_fields_warn_reports_unknown_fields_and_continues():
     assert model.cv.name == "John Doe"
 
 
+def test_unknown_cv_fields_are_removed_before_contact_validation(monkeypatch):
+    calls = 0
+    validate_phone = phone_validator.validate_python
+
+    def count_validation(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return validate_phone(*args, **kwargs)
+
+    monkeypatch.setattr(phone_validator, "validate_python", count_validation)
+    data = {
+        "cv": {"name": "John Doe", "phone": "invalid", "typo": "value"},
+        "settings": {"validation": {"extra_fields": "warn", "contact_formats": "warn"}},
+    }
+    with pytest.warns(UserWarning, match="cv.typo|Invalid phone"):
+        build_rendercv_model_from_commented_map(data)
+    assert calls == 1
+
+
 def test_extra_fields_warn_with_allowlist_only_reports_other_paths():
     data = {
         "cv": {"name": "John Doe", "typo": "value"},
@@ -134,14 +154,46 @@ def test_extra_fields_rejects_invalid_fallback_even_with_allowed_path():
         build_rendercv_model_from_commented_map(data)
 
 
-def test_extra_fields_off_ignores_non_string_cv_keys():
-    data = {
-        "cv": {"name": "John Doe", 123: "custom"},
-        "settings": {"validation": {"extra_fields": "off"}},
+@pytest.mark.parametrize("mode", ["error", "warn", "off"])
+@pytest.mark.parametrize("location", ["root", "cv", "entry", "ignored"])
+def test_non_string_keys_are_rejected_in_all_extra_field_modes(mode, location):
+    cv: dict[Any, Any] = {"name": "John Doe"}
+    data: dict[Any, Any] = {
+        "cv": cv,
+        "settings": {"validation": {"extra_fields": mode}},
     }
-    model = build_rendercv_model_from_commented_map(data)
-    process_model(model, "typst")
-    assert model.cv.name == "John Doe"
+    if location == "root":
+        data[123] = "value"
+    elif location == "cv":
+        cv[123] = "value"
+    elif location == "entry":
+        cv["sections"] = {
+            "experience": [
+                {"company": "Example", "position": "Developer", 123: "value"}
+            ]
+        }
+    else:
+        data["unknown"] = {123: "value"}
+
+    with pytest.raises(RenderCVUserValidationError) as caught:
+        build_rendercv_model_from_commented_map(data)
+    assert any(error.type == "invalid_key" for error in caught.value.validation_errors)
+
+
+def test_non_string_key_reports_settings_overlay_location():
+    with pytest.raises(RenderCVUserValidationError) as caught:
+        build_rendercv_dictionary_and_model(
+            "cv:\n  name: John Doe\n",
+            settings_yaml_file=(
+                "settings:\n  validation:\n    extra_fields: off\n  123: value\n"
+            ),
+        )
+    error = caught.value.validation_errors[0]
+    assert error.type == "invalid_key"
+    assert error.schema_location == ("settings", "123")
+    assert error.yaml_source == "settings_yaml_file"
+    assert error.yaml_location is not None
+    assert error.yaml_location[0][0] == 4
 
 
 @pytest.fixture

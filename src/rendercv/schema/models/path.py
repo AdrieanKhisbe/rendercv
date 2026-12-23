@@ -19,9 +19,6 @@ def omit_missing_optional_file(value: Any, info: pydantic.ValidationInfo) -> Any
     # Leave the value for normal path validation when the policy is strict.
     if mode == "error":
         return value
-    # Invalid policy values must also reach settings validation unchanged.
-    if mode not in ("warn", "off"):
-        return value
     if not isinstance(value, (str, pathlib.Path)):
         return value
     if isinstance(value, str) and "://" in value:

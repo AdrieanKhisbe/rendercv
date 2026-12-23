@@ -13,4 +13,4 @@ def display_validation_warnings() -> Iterator[None]:
             yield
         finally:
             for warning in captured:
-                print(f"[yellow]Warning:[/yellow] {warning.message}")
+                print(f"[bold yellow]Warning:[/bold yellow] {warning.message}")
